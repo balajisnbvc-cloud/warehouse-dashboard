@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANJ HL Seller Merge – Putaway Operations Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #1e3a8a;
+      --accent: #2563eb;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px; }
+
+    .control-bar {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 18px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+    .upload-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .file-pill {
+      background: #1e293b;
+      border: 1px dashed #64748b;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .file-pill:hover { border-color: #38bdf8; background: #334155; }
+    .file-pill.loaded { border-style: solid; border-color: #10b981; background: rgba(16, 185, 129, 0.18); }
+    .file-pill input { display: none; }
+
+    .btn {
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.2s;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-hd { background: #10b981; color: #fff; }
+    .btn-hd:hover { background: #059669; }
+
+    #dashboard-capture { background: var(--bg); padding: 14px; border-radius: 14px; }
+
+    .header-banner {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+      color: #fff;
+      padding: 18px 22px;
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .header-banner h1 { font-size: 19px; font-weight: 700; }
+    .header-banner p { font-size: 12.5px; opacity: 0.9; margin-top: 3px; }
+    .date-badge { background: rgba(255,255,255,0.18); padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+
+    .shift-section {
+      background: var(--card);
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .shift-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .shift-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .shift-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .shift-summary-pills { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+    .shift-pill-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border-left: 5px solid var(--accent);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .kpi-card.green { border-left-color: var(--success); }
+    .kpi-card.amber { border-left-color: var(--warning); }
+    .kpi-card.red { border-left-color: var(--danger); }
+    .kpi-title { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-value { font-size: 25px; font-weight: 800; margin: 5px 0; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .charts-grid, .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .card h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .chart-container { position: relative; height: 265px; width: 100%; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 700; color: var(--primary); }
+    td:first-child, th:first-child { text-align: left; font-weight: 600; }
+    tr:hover { background: #f1f5f9; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .badge-red { background: #fee2e2; color: #b91c1c; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+    .badge-green { background: #d1fae5; color: #047857; }
+    .rank-medal { font-weight: 800; color: var(--primary); }
+
+    @media (max-width: 600px) {
+      .charts-grid, .tables-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3 CSV Upload + HD Save Bar -->
+  <div class="control-bar">
+    <div class="upload-group">
+      <strong style="font-size:13px;">📂 3 CSV Files:</strong>
+      <label class="file-pill" id="pill-rep">1️⃣ REPORTS.csv <input type="file" id="file-reports" accept=".csv" /></label>
+      <label class="file-pill" id="pill-comp">2️⃣ V2 COMPLETED.csv <input type="file" id="file-completed" accept=".csv" /></label>
+      <label class="file-pill" id="pill-cre">3️⃣ V2 CREATED.csv <input type="file" id="file-created" accept=".csv" /></label>
+      <label class="btn btn-primary" style="cursor:pointer;">
+        ⚡ Select All 3 <input type="file" id="file-multi" accept=".csv" multiple style="display:none;" />
+      </label>
+    </div>
+    <button class="btn btn-hd" onclick="downloadHDImage()">📸 Save HD Image (PNG)</button>
+  </div>
+
+  <!-- Dashboard Canvas -->
+  <div id="dashboard-capture">
+    <div class="header-banner">
+      <div>
+        <h1>📦 ANJ HYPER LOCAL SELLER MERGE – PUTAWAY OPERATIONS DASHBOARD</h1>
+        <p>Shift-Wise Throughput, Floor Completion, Pending Ageing & Top 10 Performers</p>
+      </div>
+      <div class="date-badge" id="report-date">📅 Report Date: 4-Dec-2026</div>
+    </div>
+
+    <!-- Shift-Wise Section -->
+    <div class="shift-section">
+      <div>
+        <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">🕒 SHIFT-WISE VIEW SELECTOR</div>
+        <div class="shift-tabs">
+          <button class="shift-btn active" data-shift="ALL" onclick="selectShift('ALL')">📊 All Shifts</button>
+          <button class="shift-btn" data-shift="DAY" onclick="selectShift('DAY')">☀️ Day Shift (09–19)</button>
+          <button class="shift-btn" data-shift="NIGHT" onclick="selectShift('NIGHT')">🌙 Night Shift (19–05)</button>
+        </div>
+      </div>
+      <div class="shift-summary-pills">
+        <div class="shift-pill-box" id="day-shift-pill">☀️ Day Completed: 96,285 | Target: 93,000</div>
+        <div class="shift-pill-box" id="night-shift-pill">🌙 Night Completed: 0 | Target: 93,000</div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-title">📝 Shift IB Created</div>
+        <div class="kpi-value" id="kpi-created">1,00,027</div>
+        <div class="kpi-sub" id="kpi-target-sub">ALL Target: 93,000</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-title">✅ Shift Putaway Completed</div>
+        <div class="kpi-value" id="kpi-completed">96,285</div>
+        <div class="kpi-sub" id="kpi-comp-sub">Inward: 88,903 | IWIT: 6,791</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-title">⏳ Total Pending Qty</div>
+        <div class="kpi-value" id="kpi-pending">4,294</div>
+        <div class="kpi-sub" id="kpi-pend-sub">Inward: 2,308 | IWIT: 1,905</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-title">⏰ Critical Ageing (> 5 Hrs)</div>
+        <div class="kpi-value" id="kpi-ageing5">678</div>
+        <div class="kpi-sub">Needs Immediate Clearance</div>
+      </div>
+    </div>
+
+    <!-- Hourly & Floor Charts -->
+    <div class="charts-grid">
+      <div class="card">
+        <h3><span id="hourly-chart-title">📈 Hourly Putaway Trend (ALL Shift)</span></h3>
+        <div class="chart-container"><canvas id="hourlyChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3><span>🏢 Floor-Wise Completed vs Pending</span></h3>
+        <div class="chart-container"><canvas id="floorChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Shift-Wise Hourly Breakdown & Ageing Tables -->
+    <div class="tables-grid">
+      <div class="card">
+        <h3><span id="shift-table-title">🕒 Shift-Wise Hourly Breakdown (ALL)</span></h3>
+        <table id="shift-hourly-table">
+          <thead>
+            <tr>
+              <th>Shift</th>
+              <th>Time</th>
+              <th>IB Created</th>
+              <th>Target</th>
+              <th>Inward</th>
+              <th>IWIT</th>
+              <th>Total Comp</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3><span>⏱️ Pending Ageing Breakdown</span></h3>
+        <table id="ageing-table">
+          <thead>
+            <tr>
+              <th>Ageing</th>
+              <th>G1</th>
+              <th>G2</th>
+              <th>G3</th>
+              <th>G4</th>
+              <th>Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>00 - 01 Hrs</td><td>0</td><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td><td><span class="badge badge-green">Normal</span></td></tr>
+            <tr><td>01 - 02 Hrs</td><td>0</td><td>0</td><td>15</td><td>69</td><td><strong>84</strong></td><td><span class="badge badge-green">Normal</span></td></tr>
+            <tr><td>02 - 03 Hrs</td><td>3</td><td>0</td><td>1</td><td>348</td><td><strong>352</strong></td><td><span class="badge badge-amber">Monitor</span></td></tr>
+            <tr><td>03 - 04 Hrs</td><td>0</td><td>9</td><td>11</td><td>2,154</td><td><strong>2,174</strong></td><td><span class="badge badge-amber">Priority</span></td></tr>
+            <tr><td>04 - 05 Hrs</td><td>0</td><td>63</td><td>0</td><td>862</td><td><strong>925</strong></td><td><span class="badge badge-red">High</span></td></tr>
+            <tr><td>Above 05 Hrs</td><td>40</td><td>27</td><td>0</td><td>611</td><td><strong>678</strong></td><td><span class="badge badge-red">Critical</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TOP 10 BEST PERFORMERS SECTION (PLACED AT THE LAST / BOTTOM OF DASHBOARD) -->
+    <div class="charts-grid" id="top10-section">
+      <div class="card">
+        <h3><span>🥇 Top 10 Best Performers Rank (Last Section)</span></h3>
+        <table id="top10-table">
+          <thead>
+            <tr>
+              <th>Rank & Putter Name</th>
+              <th>Floors</th>
+              <th>Putlists</th>
+              <th>Completed Qty</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3><span>🏆 Top 10 Best Performers Chart</span></h3>
+        <div class="chart-container"><canvas id="top10Chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentShift = 'ALL';
+    let top10ChartInstance = null;
+    let hourlyChartInstance = null;
+    let floorChartInstance = null;
+
+    let dashboardState = {
+      date: '4-Dec-2026',
+      top10Performers: [
+        { name: 'S Eliyas', floors: 'G2, SA', putlists: 52, qty: 13839 },
+        { name: 'Manucharan V', floors: 'G2, SA', putlists: 37, qty: 11723 },
+        { name: 'Sandeep V', floors: 'G2, G3, SA', putlists: 34, qty: 9300 },
+        { name: 'RAKESH MONDAL', floors: 'G3, G4', putlists: 47, qty: 8932 },
+        { name: 'Chethan B R', floors: 'G2, G3, SA', putlists: 36, qty: 8381 },
+        { name: 'Umesh Prusty', floors: 'G1, G2, G4', putlists: 28, qty: 5176 },
+        { name: 'Purbash Sinha', floors: 'G1', putlists: 34, qty: 5099 },
+        { name: 'BIBEKANANDA ROUT', floors: 'G1, G2, G4', putlists: 29, qty: 4552 },
+        { name: 'Harshavardhan K', floors: 'G2, G3, SA', putlists: 23, qty: 3806 },
+        { name: 'Banmali Soren', floors: 'G4', putlists: 31, qty: 3698 }
+      ],
+      hourlyRows: [
+        { shift: 'DAY', time: '09 - 10', ib: 5920, target: 6000, inward: 0, iwit: 36, completed: 36 },
+        { shift: 'DAY', time: '10 - 11', ib: 15057, target: 12000, inward: 5181, iwit: 205, completed: 5386 },
+        { shift: 'DAY', time: '11 - 12', ib: 8498, target: 12000, inward: 11009, iwit: 314, completed: 11723 },
+        { shift: 'DAY', time: '12 - 13', ib: 11821, target: 12000, inward: 10167, iwit: 185, completed: 10352 },
+        { shift: 'DAY', time: '13 - 14', ib: 5378, target: 6000, inward: 8526, iwit: 209, completed: 8739 },
+        { shift: 'DAY', time: '14 - 15', ib: 6029, target: 12000, inward: 7925, iwit: 654, completed: 8613 },
+        { shift: 'DAY', time: '15 - 16', ib: 17228, target: 12000, inward: 13798, iwit: 1228, completed: 15031 },
+        { shift: 'DAY', time: '16 - 17', ib: 24001, target: 9000, inward: 12376, iwit: 693, completed: 13217 },
+        { shift: 'DAY', time: '17 - 18', ib: 5423, target: 12000, inward: 19921, iwit: 3267, completed: 23188 },
+        { shift: 'DAY', time: '18 - 19', ib: 0, target: 0, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '19 - 20', ib: 0, target: 6000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '20 - 21', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '21 - 22', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '22 - 23', ib: 0, target: 6000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '23 - 00', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '00 - 01', ib: 0, target: 9000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '01 - 02', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '02 - 03', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '03 - 04', ib: 0, target: 12000, inward: 0, iwit: 0, completed: 0 },
+        { shift: 'NIGHT', time: '04 - 05', ib: 0, target: 0, inward: 0, iwit: 0, completed: 0 }
+      ],
+      floors: ['G0', 'G1', 'G2', 'G3', 'G4'],
+      floorCompleted: [0, 21609, 18487, 29656, 25942],
+      floorPending: [0, 43, 99, 27, 4044],
+      totalPending: 4294,
+      inwardPending: 2308,
+      iwitPending: 1905,
+      above5Hrs: 678
+    };
+
+    function selectShift(shift) {
+      currentShift = shift;
+      document.querySelectorAll('.shift-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.shift === shift);
+      });
+      renderDashboard();
+    }
+
+    function renderTop10() {
+      const top10 = dashboardState.top10Performers.slice(0, 10);
+      const tbody = document.querySelector('#top10-table tbody');
+      tbody.innerHTML = top10.map((p, idx) => {
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
+        return `
+          <tr>
+            <td><span class="rank-medal">${medal}</span> ${p.name}</td>
+            <td>${p.floors || '-'}</td>
+            <td>${p.putlists}</td>
+            <td><strong>${Number(p.qty).toLocaleString()}</strong></td>
+          </tr>
+        `;
+      }).join('');
+
+      if (top10ChartInstance) top10ChartInstance.destroy();
+      top10ChartInstance = new Chart(document.getElementById('top10Chart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: top10.map((p, i) => `#${i + 1} ${p.name}`),
+          datasets: [{
+            label: 'Completed Qty',
+            data: top10.map(p => p.qty),
+            backgroundColor: [
+              '#1e3a8a', '#2563eb', '#3b82f6', '#059669', '#10b981',
+              '#0d9488', '#d97706', '#f59e0b', '#6366f1', '#64748b'
+            ],
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function renderDashboard() {
+      document.getElementById('report-date').innerText = '📅 Report Date: ' + dashboardState.date;
+
+      const dayRows = dashboardState.hourlyRows.filter(r => r.shift === 'DAY');
+      const nightRows = dashboardState.hourlyRows.filter(r => r.shift === 'NIGHT');
+      const dayComp = dayRows.reduce((s, r) => s + r.completed, 0);
+      const dayTgt = dayRows.reduce((s, r) => s + r.target, 0);
+      const nightComp = nightRows.reduce((s, r) => s + r.completed, 0);
+      const nightTgt = nightRows.reduce((s, r) => s + r.target, 0);
+
+      document.getElementById('day-shift-pill').innerText = `☀️ Day Completed: ${dayComp.toLocaleString()} | Target: ${dayTgt.toLocaleString()}`;
+      document.getElementById('night-shift-pill').innerText = `🌙 Night Completed: ${nightComp.toLocaleString()} | Target: ${nightTgt.toLocaleString()}`;
+
+      const filteredRows = currentShift === 'ALL'
+        ? dashboardState.hourlyRows
+        : dashboardState.hourlyRows.filter(r => r.shift === currentShift);
+
+      const sumIb = filteredRows.reduce((s, r) => s + r.ib, 0);
+      const sumTgt = filteredRows.reduce((s, r) => s + r.target, 0);
+      const sumInward = filteredRows.reduce((s, r) => s + r.inward, 0);
+      const sumIwit = filteredRows.reduce((s, r) => s + r.iwit, 0);
+      const sumComp = filteredRows.reduce((s, r) => s + r.completed, 0);
+
+      document.getElementById('kpi-created').innerText = sumIb.toLocaleString();
+      document.getElementById('kpi-target-sub').innerText = `${currentShift} Target: ${sumTgt.toLocaleString()}`;
+      document.getElementById('kpi-completed').innerText = sumComp.toLocaleString();
+      document.getElementById('kpi-comp-sub').innerText = `Inward: ${sumInward.toLocaleString()} | IWIT: ${sumIwit.toLocaleString()}`;
+      document.getElementById('kpi-pending').innerText = dashboardState.totalPending.toLocaleString();
+      document.getElementById('kpi-pend-sub').innerText = `Inward: ${dashboardState.inwardPending.toLocaleString()} | IWIT: ${dashboardState.iwitPending.toLocaleString()}`;
+      document.getElementById('kpi-ageing5').innerText = dashboardState.above5Hrs.toLocaleString();
+
+      document.getElementById('hourly-chart-title').innerText = `📈 Hourly Putaway Trend (${currentShift} Shift)`;
+      document.getElementById('shift-table-title').innerText = `🕒 Shift-Wise Hourly Breakdown (${currentShift})`;
+
+      const tbody = document.querySelector('#shift-hourly-table tbody');
+      tbody.innerHTML = filteredRows.map(r => `
+        <tr>
+          <td>${r.shift === 'DAY' ? '☀️ Day' : '🌙 Night'}</td>
+          <td>${r.time}</td>
+          <td>${r.ib.toLocaleString()}</td>
+          <td>${r.target.toLocaleString()}</td>
+          <td>${r.inward.toLocaleString()}</td>
+          <td>${r.iwit.toLocaleString()}</td>
+          <td><strong>${r.completed.toLocaleString()}</strong></td>
+        </tr>
+      `).join('');
+
+      if (hourlyChartInstance) hourlyChartInstance.destroy();
+      if (floorChartInstance) floorChartInstance.destroy();
+
+      hourlyChartInstance = new Chart(document.getElementById('hourlyChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: filteredRows.map(r => r.time),
+          datasets: [
+            { label: 'Inward', data: filteredRows.map(r => r.inward), backgroundColor: '#2563eb', borderRadius: 4 },
+            { label: 'IWIT', data: filteredRows.map(r => r.iwit), backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Target', data: filteredRows.map(r => r.target), type: 'line', borderColor: '#f59e0b', borderWidth: 2, fill: false }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+        }
+      });
+
+      floorChartInstance = new Chart(document.getElementById('floorChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: dashboardState.floors,
+          datasets: [
+            { label: 'Completed', data: dashboardState.floorCompleted, backgroundColor: '#059669', borderRadius: 4 },
+            { label: 'Pending', data: dashboardState.floorPending, backgroundColor: '#dc2626', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      renderTop10();
+    }
+
+    function handleReportsCSV(file) {
+      Papa.parse(file, {
+        complete: function(results) {
+          const rows = results.data;
+          document.getElementById('pill-rep').classList.add('loaded');
+          if (rows[0] && rows[0][20]) dashboardState.date = rows[0][20].trim();
+
+          const parsedHourly = [];
+          for (let i = 3; i <= 22; i++) {
+            const r = rows[i];
+            if (!r || !r[1]) continue;
+            const shiftStr = String(r[0] || '').toUpperCase().includes('NIGHT') ? 'NIGHT' : 'DAY';
+            const capRow = rows[35 + (i - 3)] || [];
+            parsedHourly.push({
+              shift: shiftStr,
+              time: String(r[1]).trim(),
+              ib: parseFloat(capRow[23]) || parseFloat(r[21]) || 0,
+              target: parseFloat(capRow[24]) || 0,
+              inward: parseFloat(r[7]) || 0,
+              iwit: parseFloat(r[13]) || 0,
+              completed: parseFloat(capRow[25]) || parseFloat(r[22]) || 0
+            });
+          }
+          if (parsedHourly.length) dashboardState.hourlyRows = parsedHourly;
+
+          if (rows[23] && rows[24]) {
+            dashboardState.floorCompleted = [2,3,4,5,6].map(c => (parseFloat(rows[23][c])||0) + (parseFloat(rows[23][c+6])||0));
+            dashboardState.floorPending = [2,3,4,5,6].map(c => (parseFloat(rows[24][c])||0) + (parseFloat(rows[24][c+6])||0));
+            dashboardState.inwardPending = parseFloat(rows[24][7]) || 0;
+            dashboardState.iwitPending = parseFloat(rows[24][13]) || 0;
+            dashboardState.totalPending = parseFloat(rows[24][22]) || (dashboardState.inwardPending + dashboardState.iwitPending);
+          }
+          renderDashboard();
+        }
+      });
+    }
+
+    function handleCompletedCSV(file) {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          document.getElementById('pill-comp').classList.add('loaded');
+          const map = {};
+          results.data.forEach(row => {
+            const name = (row['completed Name'] || '').trim();
+            if (!name) return;
+            const qty = parseFloat(row['Putaway Qty']) || 0;
+            const flr = (row['FLOOR'] || '').trim();
+            if (!map[name]) map[name] = { name, qty: 0, putlists: 0, floorSet: new Set() };
+            map[name].qty += qty;
+            map[name].putlists += 1;
+            if (flr) map[name].floorSet.add(flr);
+          });
+          const sorted = Object.values(map)
+            .sort((a, b) => b.qty - a.qty)
+            .slice(0, 10)
+            .map(item => ({
+              name: item.name,
+              floors: Array.from(item.floorSet).sort().join(', '),
+              putlists: item.putlists,
+              qty: item.qty
+            }));
+          if (sorted.length) dashboardState.top10Performers = sorted;
+          renderDashboard();
+        }
+      });
+    }
+
+    function handleCreatedCSV(file) {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          document.getElementById('pill-cre').classList.add('loaded');
+          const data = results.data;
+          let totPend = 0, above5 = 0;
+          const buckets = {
+            '00-01': [0,0,0,0], '01-02': [0,0,0,0], '02-03': [0,0,0,0],
+            '03-04': [0,0,0,0], '04-05': [0,0,0,0], 'Above 05 Hrs': [0,0,0,0]
+          };
+          data.forEach(row => {
+            const qty = parseFloat(row['Exp Qty']) || 0;
+            const st = (row['STATUS'] || '').trim();
+            const flr = parseInt(row['Floor']) || 0;
+            totPend += qty;
+            if (st === 'Above 05 Hrs') above5 += qty;
+            if (buckets[st] && flr >= 1 && flr <= 4) buckets[st][flr - 1] += qty;
+          });
+          if (totPend > 0) dashboardState.totalPending = totPend;
+          dashboardState.above5Hrs = above5;
+
+          const tbody = document.querySelector('#ageing-table tbody');
+          tbody.innerHTML = Object.entries(buckets).map(([label, arr]) => {
+            const sum = arr.reduce((a,b) => a+b, 0);
+            const badge = label.includes('Above') ? '<span class="badge badge-red">Critical</span>' :
+                          (sum > 500 ? '<span class="badge badge-amber">Priority</span>' : '<span class="badge badge-green">Normal</span>');
+            return `<tr><td>${label}</td><td>${arr[0]}</td><td>${arr[1]}</td><td>${arr[2]}</td><td>${arr[3]}</td><td><strong>${sum.toLocaleString()}</strong></td><td>${badge}</td></tr>`;
+          }).join('');
+          renderDashboard();
+        }
+      });
+    }
+
+    document.getElementById('file-reports').addEventListener('change', e => e.target.files[0] && handleReportsCSV(e.target.files[0]));
+    document.getElementById('file-completed').addEventListener('change', e => e.target.files[0] && handleCompletedCSV(e.target.files[0]));
+    document.getElementById('file-created').addEventListener('change', e => e.target.files[0] && handleCreatedCSV(e.target.files[0]));
+    document.getElementById('file-multi').addEventListener('change', e => {
+      Array.from(e.target.files).forEach(file => {
+        const name = file.name.toUpperCase();
+        if (name.includes('REPORT')) handleReportsCSV(file);
+        else if (name.includes('COMPLETED')) handleCompletedCSV(file);
+        else if (name.includes('CREATED')) handleCreatedCSV(file);
+      });
+    });
+
+    function downloadHDImage() {
+      html2canvas(document.getElementById('dashboard-capture'), {
+        scale: 3,
+        useCORS: true,
+        backgroundColor: '#f1f5f9'
+      }).then(canvas => {
+        const link = document.createElement('a');
+        link.download = `Putaway_Dashboard_${currentShift}_HD_${new Date().toISOString().slice(0,10)}.png`;
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+      });
+    }
+
+    renderDashboard();
+  </script>
+</body>
+</html>
